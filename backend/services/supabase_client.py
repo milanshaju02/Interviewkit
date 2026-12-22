@@ -1,9 +1,9 @@
 import os
 from supabase import create_client
 
-# Read keys from .env file
 SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+# The backend uses the service key (server-side only, never exposed to the browser).
+# It falls back to SUPABASE_KEY so older setups still start.
+SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_KEY") or os.getenv("SUPABASE_KEY")
 
-# Create one supabase client used everywhere
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)

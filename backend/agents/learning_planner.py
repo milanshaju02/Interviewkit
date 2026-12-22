@@ -1,74 +1,59 @@
 import json
-import asyncio
 from crewai import Agent, Task, Crew
+from services.json_utils import kickoff_json
+
+MODEL = "groq/openai/gpt-oss-120b"
+
 
 async def generate_study_plan(
-    scores: list,
-    weak_areas: list,
-    target_role: str,
-    level: str
+    scores: list, weak_areas: list, target_role: str, level: str
 ) -> dict:
-    
     planner = Agent(
         role="Career Development Coach",
-        goal="Create actionable personalized study plans",
-        backstory="""You are an experienced mentor who helps students 
-        prepare for tech interviews. You create realistic week-by-week 
-        study plans with specific topics and real free resources like 
-        YouTube channels, GitHub repos, and documentation.""",
-        llm="groq/llama-3.3-70b-versatile",
+        goal="Create actionable, personalized study plans",
+        backstory="""You are an experienced mentor who helps students prepare for
+        tech interviews. You write realistic week-by-week plans with specific
+        topics and real FREE resources (YouTube channels, GitHub repos, docs).""",
+        llm=MODEL,
         verbose=False,
-        cache=False
+        cache=False,
     )
+
+    brief = [
+        {
+            "skill": s.get("skill"),
+            "score": s.get("score"),
+            "missing": s.get("missing_concepts", []),
+        }
+        for s in scores
+    ]
 
     task = Task(
         description=f"""
-        Create a study plan for this candidate:
-        
-        Target role: {level} {target_role}
-        Weak areas identified: {weak_areas}
-        Score summary: {json.dumps(scores, indent=2)}
-        
-        Create a 3 week study plan focusing on weak areas.
-        Use only FREE resources (YouTube, GitHub, official docs).
-        
+        Create a study plan for a {level} {target_role} candidate.
+
+        Weak areas: {weak_areas}
+        Interview results: {json.dumps(brief, indent=2)}
+
+        Make a 3 week plan focused on the weak areas. Use only FREE resources.
+
         Return ONLY this JSON:
         {{
-            "overall_feedback": "one paragraph summary of performance",
+            "overall_feedback": "one short paragraph about the performance",
             "total_weeks": 3,
             "plan": [
-                {{
-                    "week": 1,
-                    "focus": "main topic",
-                    "topics": [
-                        "specific topic 1",
-                        "specific topic 2",
-                        "specific topic 3"
-                    ],
-                    "resources": [
-                        "Resource name — platform"
-                    ]
-                }}
+                {{"week": 1, "focus": "main topic",
+                  "topics": ["topic 1", "topic 2", "topic 3"],
+                  "resources": ["Resource name - platform"]}}
             ]
         }}
-        
-        Return ONLY the JSON. No extra text.
+        No extra text.
         """,
         agent=planner,
-        expected_output="JSON study plan"
+        expected_output="JSON study plan",
     )
 
-    crew = Crew(
-        agents=[planner],
-        tasks=[task],
-        verbose=False
-    )
-    
-    result = await asyncio.to_thread(crew.kickoff)
-    result_text = str(result)
-    
-    start = result_text.find("{")
-    end = result_text.rfind("}") + 1
-    json_str = result_text[start:end]
-    
-    return json.loads(json_str)
+    crew = Crew(agents=[planner], tasks=[task], verbose=False)
+    data = await kickoff_json(crew, "{", "}")
+    data.setdefault("plan", [])
+    return data

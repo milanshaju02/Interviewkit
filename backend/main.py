@@ -1,34 +1,36 @@
 import os
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
-# Load environment variables from .env file
 load_dotenv()
-os.environ["CREWAI_DISABLE_CACHE"] = "true"
-os.environ["LITELLM_CACHE"] = "false"
+os.environ.setdefault("CREWAI_TRACING_ENABLED", "false")
+
+# Groq rejects CrewAI's "cache_breakpoint" flag, so turn it off.
+try:
+    import crewai.llms.cache as _crewai_cache
+    _crewai_cache.mark_cache_breakpoint = lambda message: message
+except Exception:
+    pass
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="InterviewKit API")
 
-# Create FastAPI app
-app = FastAPI(title="InterviewKit API")
-
-# Allow frontend to talk to backend
-# CORS = Cross Origin Resource Sharing
-# Without this, browser blocks JS from calling your API
+# In production set FRONTEND_URL to your Vercel URL to lock this down.
+origins = [o.strip() for o in os.getenv("FRONTEND_URL", "*").split(",")]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
-# Test route — just to check server is running
+
 @app.get("/")
 def home():
     return {"message": "InterviewKit API is running"}
 
-# Import and include all routes
+
 from routes.upload import router as upload_router
 from routes.interview import router as interview_router
 from routes.report import router as report_router
